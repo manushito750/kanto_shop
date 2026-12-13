@@ -235,7 +235,7 @@ const KW=[["envío|envio|delivery|días","0"],["gratis","1"],["pago|yape|plin|ta
 let cLog=[],opened=0;
 function bub(c,t){$('#msgs').insertAdjacentHTML("beforeend",`<div class="${c}">${t.replace(/</g,"&lt;")}</div>`);$('#msgs').scrollTop=1e9;cLog.push((c=="m2"?"Cliente: ":"Bot: ")+t)}
 function ask(i){chat(1);bub("m2",FAQ[i][0]);setTimeout(()=>bub("m1",FAQ[i][1]),250)}
-const N8N="https://manushito750.app.n8n.cloud/webhook/228eab19-320c-4b27-8073-29e3bd123966/chat",SID=(window.crypto&&crypto.randomUUID)?crypto.randomUUID():String(Date.now());
+const N8N="https://manushito750.app.n8n.cloud/webhook/d655ee44-002b-40da-a496-4e6bb85a11e4/chat",SID=(window.crypto&&crypto.randomUUID)?crypto.randomUUID():String(Date.now());
 function md(t){return String(t).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/\\n/g,"\n").replace(/\*\*(.+?)\*\*/g,"<b>$1</b>")}
 async function free(){const inp=$('#cm'),v=inp.value.trim();if(!v)return;bub("m2",v);inp.value="";bub("m1","⚡ Escribiendo…");const w=$('#msgs').lastElementChild,n=cLog.length-1;let t="";
 const acepta=$('#kantoConsent').checked?"SI":"NO";
