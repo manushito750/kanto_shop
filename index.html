@@ -237,7 +237,7 @@ function ask(i){chat(1);bub("m2",FAQ[i][0]);setTimeout(()=>bub("m1",FAQ[i][1]),2
 const N8N="https://manushito750.app.n8n.cloud/webhook/228eab19-320c-4b27-8073-29e3bd123966/chat",SID=(window.crypto&&crypto.randomUUID)?crypto.randomUUID():String(Date.now());
 function md(t){return String(t).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/\\n/g,"\n").replace(/\*\*(.+?)\*\*/g,"<b>$1</b>")}
 async function free(){const inp=$('#cm'),v=inp.value.trim();if(!v)return;bub("m2",v);inp.value="";bub("m1","⚡ Escribiendo…");const w=$('#msgs').lastElementChild,n=cLog.length-1;let t="";
-try{const r=await fetch(N8N,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({action:"sendMessage",sessionId:SID,chatInput:v})});const d=await r.json(),x=Array.isArray(d)?d[0]:d;t=(x&&(x.output||x.text))||"";if(!t)throw 0}
+try{const r=await fetch(N8N,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({action:"sendMessage",sessionId:SID,chatInputParaN8n:v})});const d=await r.json(),x=Array.isArray(d)?d[0]:d;t=(x&&(x.output||x.text))||"";if(!t)throw 0}
 catch(e){const k=KW.find(k=>new RegExp(k[0],"i").test(v));t=k?FAQ[+k[1]][1]:"Ahora mismo no puedo conectarme con el asistente. Toca “Enviar a WhatsApp” y un asesor te responderá pronto."}
 w.innerHTML=md(t);cLog[n]="Bot: "+t;$('#msgs').scrollTop=1e9}
 function chat(open,close){const c=$('#chat');c.classList.toggle('on',close?false:open?true:!c.classList.contains('on'));if(c.classList.contains('on')&&!opened){opened=1;bub("m1","⚡ ¡Hola, entrenador! Soy el asistente de Kanto Shop. Escríbeme lo que buscas y te ayudo.")}}
