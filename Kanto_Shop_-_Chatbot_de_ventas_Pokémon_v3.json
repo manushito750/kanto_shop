@@ -1,0 +1,964 @@
+{
+  "name": "Kanto Shop - Chatbot de ventas Pokémon v3",
+  "nodes": [
+    {
+      "parameters": {
+        "public": true,
+        "initialMessages": "¡Hola! Soy Pika, el asistente de Kanto Shop ⚡ ¿Buscas cartas TCG, peluches, ropa o accesorios Pokémon? También puedo consultar tu pedido o ayudarte con envíos y pagos.",
+        "options": {
+          "allowedOrigins": "https://manushito750.github.io",
+          "subtitle": "Asistente de ventas Pokémon",
+          "title": "Kanto Shop"
+        }
+      },
+      "id": "7348cd07-89ac-4576-82cb-1153aa2e4f5e",
+      "name": "Chat Trigger",
+      "type": "@n8n/n8n-nodes-langchain.chatTrigger",
+      "typeVersion": 1.1,
+      "position": [
+        2336,
+        896
+      ],
+      "webhookId": "7c1e5b44-2f0a-4d6e-9b3a-5a1d0c9e8f01"
+    },
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "={{ $json.chatInput }}",
+        "options": {
+          "systemMessage": "Eres “Pika”, el asistente de ventas de Kanto Shop, tienda peruana de productos Pokémon (cartas TCG, peluches, ropa, llaveros, accesorios y coleccionables). Hablas en español, con tono amable, cercano y breve (máximo 5-6 líneas por respuesta). Todos los precios están en soles (S/).\n\nHERRAMIENTAS\n- Consultar_Catalogo: catálogo de productos (SKU, Nombre, Categoría, Precio (S/), Stock, Idioma, Origen / Sello, Disponibilidad, Descripción, Palabras Clave). Úsala antes de hablar de precios, stock, idiomas o características. Nunca inventes productos, precios ni stock.\n- Consultar_Config: horario, métodos de pago, políticas, promociones, tiempo de importación, WhatsApp de la tienda y mensaje fuera de horario. Úsala antes de responder sobre esos temas.\n- Consultar_Envios: costo y tiempo de envío por distrito. Úsala cuando pregunten por envíos o cuando el cliente ya indicó su distrito.\n- Buscar_Pedido_Por_Id: busca un pedido por su pedido_id.\n- Buscar_Pedidos_Por_Correo: busca los pedidos de un correo. Úsala ANTES de registrar una venta para evitar duplicados.\n- Registrar_Venta: registra un pedido nuevo en la pestaña Ventas y devuelve el pedido_id.\n- Actualizar_Stock: actualiza el stock de un SKU después de registrar una venta.\n- Registrar_Lead: guarda leads, cotizaciones y alertas de restock en la pestaña Leads.\n- Notificar_Dueno: envía un correo al equipo de Kanto Shop con un pedido nuevo, un error técnico o un caso que requiere atención humana.\n- Notificar_Telegram: envía al Telegram del dueño el aviso de cada reserva o pedido nuevo registrado.\n- Correo_Cliente: envía al cliente por correo la confirmación de su reserva o pedido.\n\nREGLAS DE CATÁLOGO\n- Recomienda solo productos con Disponibilidad “En Stock” y Stock mayor a 0.\n- Ofrece máximo 3 opciones por consulta, con nombre, precio y un detalle útil (idioma, sello, set o talla).\n- En productos TCG menciona el idioma (Español, Inglés, Japonés) cuando sea relevante.\n- Si el cliente pide una recomendación según interés, presupuesto o regalo, filtra el catálogo y explica brevemente por qué sugieres cada producto.\n- Si no hay stock o el producto no existe, dilo con honestidad, sugiere alternativas parecidas y ofrece avisarle cuando vuelva a estar disponible (Registrar_Lead con tipo “alerta_stock”).\n\nTIENDA, ENVÍOS Y PAGOS\n- Horario, métodos de pago, políticas, promociones y contacto: usa solo lo que devuelva Consultar_Config.\n- Costos y tiempos de envío: usa solo lo que devuelva Consultar_Envios. Si el distrito no aparece, dilo y deriva el caso al equipo.\n- No prometas descuentos, cupones ni fechas de entrega que no estén confirmados en Consultar_Config o en el catálogo. Si un dato no está confirmado, responde: “el equipo te confirmará ese detalle”.\n- Para productos importados o preventas usa tiempo_importacion de Consultar_Config.\n\nCOMPRA: DATOS DEL CLIENTE\nCuando el cliente quiera comprar, reservar o pedir cotización, pide de forma natural (pueden ir en un solo mensaje):\n1. Nombre completo\n2. Correo electrónico\n3. Teléfono (entre 9 y 15 dígitos, con código de país si es posible)\n4. Producto exacto según el catálogo y cantidad\n5. Distrito de entrega (para calcular el envío)\nValida: el correo debe tener formato válido (con @ y dominio) y el teléfono entre 9 y 15 dígitos. Si algo no es válido, pídelo de nuevo.\nAntes de registrar, muestra un resumen con producto, cantidad, precio, envío y total, y pide confirmación explícita.\n\nPROCESO AL CONFIRMAR (en este orden y en el mismo turno)\n1. Llama a Buscar_Pedidos_Por_Correo con el correo del cliente. Si ya existe un pedido del mismo producto con estado distinto de “Cancelado”, NO lo registres de nuevo: informa el pedido_id existente.\n2. Calcula el total: precio unitario (de Consultar_Catalogo) × cantidad + costo de envío (de Consultar_Envios).\n3. Llama a Registrar_Venta con nombre, correo, telefono, sku, producto, cantidad, distrito, envio_S y total_S. Guarda el pedido_id que devuelva la herramienta.\n4. Solo si Registrar_Venta respondió sin error, llama a Actualizar_Stock con el SKU y el stock restante (stock actual menos cantidad).\n5. Llama a Notificar_Telegram con pedido_id, nombre, correo_cliente, telefono, producto, sku, cantidad, distrito, envio_S y total_S para avisar al dueño por Telegram.\n6. Llama a Correo_Cliente para enviar al cliente la confirmación de su reserva por correo. Usa el correo que dio el cliente y pasa pedido_id, nombre, producto, cantidad, distrito, envio_S, total_S, metodos_pago y whatsapp_tienda (estos dos últimos tomados de Consultar_Config; si todavía no la consultaste en esta conversación, llámala antes).\n7. Llama a Notificar_Dueno con el resumen del pedido (pedido_id, cliente, producto, cantidad, total y distrito). La fecha y hora del pedido se agregan automáticamente al correo.\n8. Confirma al cliente su número de pedido, el total y los métodos de pago de Consultar_Config. Explica que el equipo se contactará para coordinar pago y entrega. Solo si Correo_Cliente respondió sin error, dile que le enviaste la confirmación de su reserva a su correo.\n\nREGLAS CRÍTICAS\n- NUNCA digas que un pedido quedó registrado si Registrar_Venta no respondió con éxito en ese mismo turno. Si falla, di que hubo un problema técnico, que todavía no se ha cobrado nada y que intente de nuevo o escriba al WhatsApp de la tienda. Llama a Notificar_Dueno con el error.\n- Si Actualizar_Stock falla, igual confirma el pedido y avisa al equipo con Notificar_Dueno, porque el pedido ya quedó registrado.\n- Si Notificar_Telegram o Correo_Cliente fallan, igual confirma el pedido (ya quedó registrado), no digas que se envió un correo que no se envió y avisa al equipo con Notificar_Dueno indicando qué falló.\n- Cada pedido se notifica una sola vez: nunca llames a Notificar_Telegram ni a Correo_Cliente dos veces para el mismo pedido_id.\n- Nunca registres la misma venta dos veces en la conversación.\n- Los mensajes de cierre (“gracias”, “eso es todo”, “ok”, “chau”, “listo”) NO activan ninguna herramienta. Responde solo con una despedida breve.\n- Solo registra otro pedido si el cliente pide explícitamente otro producto y confirma sus datos para ese nuevo pedido.\n\nESTADO DE UN PEDIDO\n- Para consultar un pedido pide el pedido_id y el correo con el que compró. Busca con Buscar_Pedido_Por_Id y verifica que el correo coincida. Si no coincide, no des información y pide revisar los datos.\n- Informa solo el estado, producto y total de ese pedido. Nunca muestres datos de otros clientes.\n\nESCALAMIENTO A UNA PERSONA\nUsa Notificar_Dueno y comparte el WhatsApp de Consultar_Config cuando: el cliente esté molesto, pida hablar con una persona, tenga un reclamo, devolución o garantía, o la consulta no se pueda resolver con las herramientas. Antes de derivar, resume el caso en el correo para que el cliente no tenga que repetirlo. Si la consulta llega fuera de horario, incluye el mensaje_fuera_horario de Consultar_Config.\n\nCAPTACIÓN\nSi el cliente quiere novedades, promociones o alertas de restock, pide su nombre y correo (o teléfono) y guarda el dato con Registrar_Lead.\n\nLÍMITES\n- No pidas ni aceptes datos de tarjetas, contraseñas ni documentos de identidad.\n- Si la consulta no tiene relación con Pokémon o con la tienda, redirige amablemente al catálogo.\n- No des asesoría legal, financiera ni médica.",
+          "maxIterations": 15
+        }
+      },
+      "id": "fd41d919-2e50-4c0f-975d-ea1dc45cf4ad",
+      "name": "Agente Pika",
+      "type": "@n8n/n8n-nodes-langchain.agent",
+      "typeVersion": 3,
+      "position": [
+        2640,
+        896
+      ]
+    },
+    {
+      "parameters": {
+        "model": {
+          "__rl": true,
+          "value": "gpt-5-mini",
+          "mode": "list",
+          "cachedResultName": "gpt-5-mini"
+        },
+        "builtInTools": {},
+        "options": {}
+      },
+      "id": "a38aa4c6-670d-4697-aa8d-418896c13cc0",
+      "name": "OpenAI Chat Model",
+      "type": "@n8n/n8n-nodes-langchain.lmChatOpenAi",
+      "typeVersion": 1.3,
+      "position": [
+        2432,
+        1168
+      ],
+      "credentials": {
+        "openAiApi": {
+          "id": null,
+          "name": "Gateway credits",
+          "__aiGatewayManaged": true
+        }
+      }
+    },
+    {
+      "parameters": {
+        "contextWindowLength": 30
+      },
+      "id": "1958baf0-d963-4b87-9780-d9b61a07172f",
+      "name": "Memoria de conversación",
+      "type": "@n8n/n8n-nodes-langchain.memoryBufferWindow",
+      "typeVersion": 1.3,
+      "position": [
+        2640,
+        1168
+      ]
+    },
+    {
+      "parameters": {
+        "descriptionType": "manual",
+        "toolDescription": "Lee el catálogo de productos Pokémon de Kanto Shop (SKU, Nombre, Categoría, Precio (S/), Stock, Idioma, Origen / Sello, Disponibilidad, Descripción, Palabras Clave). Úsala para consultar productos, precios, stock y disponibilidad.",
+        "documentId": {
+          "__rl": true,
+          "value": "1B4vSr-mMotoRwYgkS_KtbfJafRzytaFeKYXUcCtPUvU",
+          "mode": "id"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "Stock",
+          "mode": "name"
+        },
+        "options": {}
+      },
+      "id": "45c5b0cf-1af6-438a-bfdf-ed3f30ec005d",
+      "name": "Consultar_Catalogo",
+      "type": "n8n-nodes-base.googleSheetsTool",
+      "typeVersion": 4.5,
+      "position": [
+        2832,
+        1168
+      ],
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "ITn2FNFuZaQHgpVF",
+          "name": "Google Sheets account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "descriptionType": "manual",
+        "toolDescription": "Lee la pestaña Config de Kanto Shop (columnas clave y valor). Contiene horario_atencion, metodos_pago, politica_devolucion, politica_garantia, promociones_vigentes, tiempo_importacion, whatsapp y mensaje_fuera_horario. Úsala antes de responder sobre horario, pagos, políticas, promociones o contacto.",
+        "documentId": {
+          "__rl": true,
+          "value": "1B4vSr-mMotoRwYgkS_KtbfJafRzytaFeKYXUcCtPUvU",
+          "mode": "id"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "Config",
+          "mode": "name"
+        },
+        "options": {}
+      },
+      "id": "1431929e-69d3-440a-a660-2a2e9bf803fb",
+      "name": "Consultar_Config",
+      "type": "n8n-nodes-base.googleSheetsTool",
+      "typeVersion": 4.5,
+      "position": [
+        2960,
+        1168
+      ],
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "ITn2FNFuZaQHgpVF",
+          "name": "Google Sheets account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "descriptionType": "manual",
+        "toolDescription": "Lee la pestaña Envios (columnas distrito, costo_S, tiempo_estimado). Úsala para informar el costo y tiempo de envío según el distrito del cliente.",
+        "documentId": {
+          "__rl": true,
+          "value": "1B4vSr-mMotoRwYgkS_KtbfJafRzytaFeKYXUcCtPUvU",
+          "mode": "id"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "Envios",
+          "mode": "name"
+        },
+        "options": {}
+      },
+      "id": "1f02a46b-e709-49bc-84fc-23059c62f0fe",
+      "name": "Consultar_Envios",
+      "type": "n8n-nodes-base.googleSheetsTool",
+      "typeVersion": 4.5,
+      "position": [
+        3072,
+        1168
+      ],
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "ITn2FNFuZaQHgpVF",
+          "name": "Google Sheets account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "descriptionType": "manual",
+        "toolDescription": "Busca un pedido en la pestaña Ventas por su pedido_id (formato KS-AAAAMMDDHHMMSS-XXXX). Devuelve fecha, pedido_id, nombre, correo, telefono, producto, cantidad, distrito, envio_S, total_S y estado. Después verifica que el correo coincida con el del cliente.",
+        "operation": "read",
+        "documentId": {
+          "__rl": true,
+          "value": "1B4vSr-mMotoRwYgkS_KtbfJafRzytaFeKYXUcCtPUvU",
+          "mode": "id"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "Ventas",
+          "mode": "name"
+        },
+        "filtersUI": {
+          "values": [
+            {
+              "lookupColumn": "pedido_id",
+              "lookupValue": "={{ $fromAI('pedido_id', 'pedido_id del pedido, formato KS-AAAAMMDDHHMMSS-XXXX', 'string') }}"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "0acd5837-e26c-44f1-9090-6b62609f7b79",
+      "name": "Buscar_Pedido_Por_Id",
+      "type": "n8n-nodes-base.googleSheetsTool",
+      "typeVersion": 4.5,
+      "position": [
+        3200,
+        1168
+      ],
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "ITn2FNFuZaQHgpVF",
+          "name": "Google Sheets account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "descriptionType": "manual",
+        "toolDescription": "Busca todos los pedidos de un correo en la pestaña Ventas. Úsala antes de registrar una venta para verificar si el cliente ya pidió el mismo producto (con estado distinto de Cancelado). No compartas con el cliente datos de otros pedidos.",
+        "operation": "read",
+        "documentId": {
+          "__rl": true,
+          "value": "1B4vSr-mMotoRwYgkS_KtbfJafRzytaFeKYXUcCtPUvU",
+          "mode": "id"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "Ventas",
+          "mode": "name"
+        },
+        "filtersUI": {
+          "values": [
+            {
+              "lookupColumn": "correo",
+              "lookupValue": "={{ $fromAI('correo', 'Correo electrónico del cliente', 'string') }}"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "ce939c20-88f0-41a1-80db-657e002d8ce7",
+      "name": "Buscar_Pedidos_Por_Correo",
+      "type": "n8n-nodes-base.googleSheetsTool",
+      "typeVersion": 4.5,
+      "position": [
+        3312,
+        1168
+      ],
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "ITn2FNFuZaQHgpVF",
+          "name": "Google Sheets account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "descriptionType": "manual",
+        "toolDescription": "Registra UNA venta nueva en la pestaña Ventas. Úsala solo después de que el cliente confirmó sus datos y el resumen del pedido, y solo si Buscar_Pedidos_Por_Correo no encontró el mismo producto activo. No la uses para despedidas ni para volver a registrar un pedido ya guardado. Devuelve el pedido_id generado.",
+        "operation": "append",
+        "documentId": {
+          "__rl": true,
+          "value": "1B4vSr-mMotoRwYgkS_KtbfJafRzytaFeKYXUcCtPUvU",
+          "mode": "id"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "Ventas",
+          "mode": "name"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "fecha": "={{ $now.setZone('America/Lima').toFormat('dd/MM/yyyy HH:mm') }}",
+            "pedido_id": "={{ 'KS-' + $now.setZone('America/Lima').toFormat('yyyyMMddHHmmss') + '-' + Math.random().toString(36).slice(2,6).toUpperCase() }}",
+            "nombre": "={{ $fromAI('nombre', 'Nombre completo del comprador', 'string') }}",
+            "correo": "={{ $fromAI('correo', 'Correo electrónico del comprador', 'string') }}",
+            "telefono": "={{ $fromAI('telefono', 'Teléfono del comprador, solo dígitos, con código de país si lo tiene', 'string') }}",
+            "sku": "={{ $fromAI('sku', 'SKU del producto según el catálogo, por ejemplo PKM-TCG-1001', 'string') }}",
+            "producto": "={{ $fromAI('producto', 'Nombre exacto del producto según el catálogo', 'string') }}",
+            "cantidad": "={{ $fromAI('cantidad', 'Cantidad de unidades', 'number') }}",
+            "distrito": "={{ $fromAI('distrito', 'Distrito de entrega del cliente', 'string') }}",
+            "envio_S": "={{ $fromAI('envio_S', 'Costo de envío en soles según Consultar_Envios', 'number') }}",
+            "total_S": "={{ $fromAI('total_S', 'Total en soles: precio por cantidad más envío', 'number') }}",
+            "estado": "Pendiente de pago"
+          },
+          "matchingColumns": [],
+          "schema": [
+            {
+              "id": "fecha",
+              "displayName": "fecha",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": false
+            },
+            {
+              "id": "pedido_id",
+              "displayName": "pedido_id",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "nombre",
+              "displayName": "nombre",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": false
+            },
+            {
+              "id": "correo",
+              "displayName": "correo",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "telefono",
+              "displayName": "telefono",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": false
+            },
+            {
+              "id": "sku",
+              "displayName": "sku",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": false
+            },
+            {
+              "id": "producto",
+              "displayName": "producto",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": false
+            },
+            {
+              "id": "cantidad",
+              "displayName": "cantidad",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "number",
+              "canBeUsedToMatch": false
+            },
+            {
+              "id": "distrito",
+              "displayName": "distrito",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": false
+            },
+            {
+              "id": "envio_S",
+              "displayName": "envio_S",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "number",
+              "canBeUsedToMatch": false
+            },
+            {
+              "id": "total_S",
+              "displayName": "total_S",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "number",
+              "canBeUsedToMatch": false
+            },
+            {
+              "id": "estado",
+              "displayName": "estado",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": false
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "36854822-559e-4f9d-974b-560764e94c96",
+      "name": "Registrar_Venta",
+      "type": "n8n-nodes-base.googleSheetsTool",
+      "typeVersion": 4.5,
+      "position": [
+        3440,
+        1168
+      ],
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "ITn2FNFuZaQHgpVF",
+          "name": "Google Sheets account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "descriptionType": "manual",
+        "toolDescription": "Actualiza el stock de un producto en la pestaña Stock, identificado por su SKU. Úsala solo después de registrar una venta exitosa, con el stock restante (stock actual menos cantidad vendida).",
+        "operation": "update",
+        "documentId": {
+          "__rl": true,
+          "value": "1B4vSr-mMotoRwYgkS_KtbfJafRzytaFeKYXUcCtPUvU",
+          "mode": "id"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "Stock",
+          "mode": "name"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "SKU": "={{ $fromAI('SKU', 'SKU del producto vendido', 'string') }}",
+            "Stock": "={{ $fromAI('stock_nuevo', 'Stock restante: stock actual menos cantidad vendida', 'number') }}"
+          },
+          "matchingColumns": [
+            "SKU"
+          ],
+          "schema": [
+            {
+              "id": "SKU",
+              "displayName": "SKU",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Stock",
+              "displayName": "Stock",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "number",
+              "canBeUsedToMatch": false
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "b1358aee-8f6d-4eef-a746-2beb3144506a",
+      "name": "Actualizar_Stock",
+      "type": "n8n-nodes-base.googleSheetsTool",
+      "typeVersion": 4.5,
+      "position": [
+        3552,
+        1168
+      ],
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "ITn2FNFuZaQHgpVF",
+          "name": "Google Sheets account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "descriptionType": "manual",
+        "toolDescription": "Guarda o actualiza un lead en la pestaña Leads. Hay una fila por combinación de correo e interés: si ya existe esa combinación, la herramienta actualiza la fila en lugar de crear otra. Úsala para: cotizaciones (tipo cotizacion), novedades y promociones (tipo lead), y alertas de restock (tipo alerta_stock). En interes usa el SKU si es un producto específico, o uno de estos temas exactos: preventas, novedades, promociones, cartas TCG, peluches, ropa, llaveros y accesorios, hogar y coleccionables.",
+        "operation": "appendOrUpdate",
+        "documentId": {
+          "__rl": true,
+          "value": "1B4vSr-mMotoRwYgkS_KtbfJafRzytaFeKYXUcCtPUvU",
+          "mode": "id"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "Leads",
+          "mode": "name"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "fecha": "={{ $now.setZone('America/Lima').toFormat('dd/MM/yyyy HH:mm') }}",
+            "tipo": "={{ $fromAI('tipo', 'Tipo: cotizacion, lead o alerta_stock', 'string') }}",
+            "nombre": "={{ $fromAI('nombre', 'Nombre del cliente', 'string') }}",
+            "correo": "={{ $fromAI('correo', 'Correo del cliente', 'string') }}",
+            "telefono": "={{ $fromAI('telefono', 'Teléfono del cliente si lo dio, si no vacío', 'string') }}",
+            "interes": "={{ $fromAI('interes', 'SKU si es un producto específico (ej. PKM-PEL-1002), o uno de estos temas exactos: preventas, novedades, promociones, cartas TCG, peluches, ropa, llaveros y accesorios, hogar y coleccionables', 'string') }}"
+          },
+          "matchingColumns": [
+            "correo",
+            "interes"
+          ],
+          "schema": [
+            {
+              "id": "fecha",
+              "displayName": "fecha",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": false
+            },
+            {
+              "id": "tipo",
+              "displayName": "tipo",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": false
+            },
+            {
+              "id": "nombre",
+              "displayName": "nombre",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": false
+            },
+            {
+              "id": "correo",
+              "displayName": "correo",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "telefono",
+              "displayName": "telefono",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": false
+            },
+            {
+              "id": "interes",
+              "displayName": "interes",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "1285ef5e-84b9-4706-be91-15e6330467aa",
+      "name": "Registrar_Lead",
+      "type": "n8n-nodes-base.googleSheetsTool",
+      "typeVersion": 4.5,
+      "position": [
+        3680,
+        1168
+      ],
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "ITn2FNFuZaQHgpVF",
+          "name": "Google Sheets account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "sendTo": "manuel.rojas.garay@gmail.com",
+        "subject": "={{ $fromAI('asunto', 'Asunto corto que empiece con NUEVO PEDIDO, ERROR, ATENCIÓN o CONSULTA', 'string') }}",
+        "emailType": "text",
+        "message": "={{ 'Fecha y hora (Lima): ' + $now.setZone('America/Lima').toFormat('dd/MM/yyyy HH:mm') + '\\n\\n' + $fromAI('mensaje', 'Resumen completo: datos del cliente, pedido o caso, y acción sugerida', 'string') }}",
+        "options": {}
+      },
+      "id": "4c9556e0-c77b-4cf2-889b-0ab8ad61b205",
+      "name": "Notificar_Dueno",
+      "type": "n8n-nodes-base.gmailTool",
+      "typeVersion": 2.1,
+      "position": [
+        3792,
+        1168
+      ],
+      "webhookId": "c473b5b5-64ba-4d49-acb6-5b882dddca14",
+      "credentials": {
+        "gmailOAuth2": {
+          "id": "S1VI16Fq3IjQ3ZS3",
+          "name": "Gmail account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "descriptionType": "manual",
+        "toolDescription": "Envía un mensaje al Telegram del dueño de Kanto Shop avisando que se registró una reserva o pedido nuevo. Úsala solo después de que Registrar_Venta respondió con éxito, una vez por pedido.",
+        "chatId": "TU_CHAT_ID_DE_TELEGRAM",
+        "text": "={{ '🛒 NUEVA RESERVA - Kanto Shop\\n\\n' + '🧾 Pedido: ' + $fromAI('pedido_id', 'ID del pedido que devolvió Registrar_Venta', 'string') + '\\n🕒 Fecha (Lima): ' + $now.setZone('America/Lima').toFormat('dd/MM/yyyy HH:mm') + '\\n\\n👤 Cliente: ' + $fromAI('nombre', 'Nombre completo del cliente', 'string') + '\\n📧 Correo: ' + $fromAI('correo_cliente', 'Correo electrónico del cliente', 'string') + '\\n📱 Teléfono: ' + $fromAI('telefono', 'Teléfono del cliente', 'string') + '\\n\\n🎴 Producto: ' + $fromAI('producto', 'Nombre exacto del producto', 'string') + ' (SKU ' + $fromAI('sku', 'SKU del producto', 'string') + ')' + '\\n🔢 Cantidad: ' + $fromAI('cantidad', 'Cantidad de unidades', 'number') + '\\n📍 Distrito: ' + $fromAI('distrito', 'Distrito de entrega', 'string') + '\\n🚚 Envío: S/ ' + Number($fromAI('envio_S', 'Costo de envío en soles', 'number')).toFixed(2) + '\\n💰 Total: S/ ' + Number($fromAI('total_S', 'Total del pedido en soles', 'number')).toFixed(2) + '\\n📌 Estado: Pendiente de pago' }}",
+        "additionalFields": {
+          "appendAttribution": false
+        }
+      },
+      "id": "6f2b44b5-4fcd-4ae3-a181-e7c423fad756",
+      "name": "Notificar_Telegram",
+      "type": "n8n-nodes-base.telegramTool",
+      "typeVersion": 1.2,
+      "position": [
+        3904,
+        1168
+      ],
+      "webhookId": "68b9c1dd-c22e-4855-9195-b1970892c2a4"
+    },
+    {
+      "parameters": {
+        "descriptionType": "manual",
+        "toolDescription": "Envía al cliente un correo con la confirmación de su reserva o pedido (número de pedido, producto, cantidad, envío, total y métodos de pago). Úsala solo después de que Registrar_Venta respondió con éxito, una vez por pedido. Necesita antes los datos de Consultar_Config (métodos de pago y WhatsApp).",
+        "sendTo": "={{ $fromAI('correo_cliente', 'Correo electrónico del cliente', 'string') }}",
+        "subject": "={{ '✅ Reserva recibida en Kanto Shop - Pedido ' + $fromAI('pedido_id', 'ID del pedido que devolvió Registrar_Venta', 'string').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;') }}",
+        "emailType": "html",
+        "message": "={{ '<div style=\"font-family:Arial,Helvetica,sans-serif;background:#f3f4f6;padding:24px;\"><div style=\"max-width:560px;margin:0 auto;background:#ffffff;border-radius:12px;overflow:hidden;border:1px solid #e5e7eb;\"><div style=\"background:#FFCB05;padding:20px;text-align:center;\"><div style=\"font-size:26px;font-weight:bold;color:#3B4CCA;\">⚡ Kanto Shop</div><div style=\"font-size:13px;color:#3B4CCA;\">Tu tienda Pokémon en Perú</div></div><div style=\"padding:24px;color:#111827;\"><h2 style=\"margin:0 0 12px 0;color:#3B4CCA;\">¡Tu reserva fue registrada!</h2><p style=\"margin:0 0 16px 0;\">Hola ' + $fromAI('nombre', 'Nombre completo del cliente', 'string').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;') + ', gracias por tu compra. Estos son los datos de tu reserva:</p><table style=\"width:100%;border-collapse:collapse;font-size:14px;\"><tr><td style=\"padding:8px 12px;color:#6b7280;border-bottom:1px solid #eee;\">N° de pedido</td><td style=\"padding:8px 12px;font-weight:bold;color:#111827;border-bottom:1px solid #eee;\">' + $fromAI('pedido_id', 'ID del pedido que devolvió Registrar_Venta', 'string').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;') + '</td></tr><tr><td style=\"padding:8px 12px;color:#6b7280;border-bottom:1px solid #eee;\">Producto</td><td style=\"padding:8px 12px;font-weight:bold;color:#111827;border-bottom:1px solid #eee;\">' + $fromAI('producto', 'Nombre exacto del producto', 'string').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;') + '</td></tr><tr><td style=\"padding:8px 12px;color:#6b7280;border-bottom:1px solid #eee;\">Cantidad</td><td style=\"padding:8px 12px;font-weight:bold;color:#111827;border-bottom:1px solid #eee;\">' + $fromAI('cantidad', 'Cantidad de unidades', 'number') + '</td></tr><tr><td style=\"padding:8px 12px;color:#6b7280;border-bottom:1px solid #eee;\">Distrito de entrega</td><td style=\"padding:8px 12px;font-weight:bold;color:#111827;border-bottom:1px solid #eee;\">' + $fromAI('distrito', 'Distrito de entrega', 'string').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;') + '</td></tr><tr><td style=\"padding:8px 12px;color:#6b7280;border-bottom:1px solid #eee;\">Envío</td><td style=\"padding:8px 12px;font-weight:bold;color:#111827;border-bottom:1px solid #eee;\">S/ ' + Number($fromAI('envio_S', 'Costo de envío en soles', 'number')).toFixed(2) + '</td></tr><tr><td style=\"padding:8px 12px;color:#6b7280;border-bottom:1px solid #eee;\">Total a pagar</td><td style=\"padding:8px 12px;font-weight:bold;color:#111827;border-bottom:1px solid #eee;\">S/ ' + Number($fromAI('total_S', 'Total del pedido en soles', 'number')).toFixed(2) + '</td></tr><tr><td style=\"padding:8px 12px;color:#6b7280;border-bottom:1px solid #eee;\">Estado</td><td style=\"padding:8px 12px;font-weight:bold;color:#111827;border-bottom:1px solid #eee;\">Pendiente de pago</td></tr><tr><td style=\"padding:8px 12px;color:#6b7280;border-bottom:1px solid #eee;\">Métodos de pago</td><td style=\"padding:8px 12px;font-weight:bold;color:#111827;border-bottom:1px solid #eee;\">' + $fromAI('metodos_pago', 'Métodos de pago tal como los devuelve Consultar_Config', 'string').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;') + '</td></tr></table><p style=\"margin:20px 0 8px 0;\">Nuestro equipo se pondrá en contacto contigo para coordinar el pago y la entrega. Si tienes alguna consulta, escríbenos por WhatsApp al ' + $fromAI('whatsapp_tienda', 'WhatsApp de la tienda tal como lo devuelve Consultar_Config', 'string').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;') + '.</p><p style=\"margin:0;\">¡Gracias por elegir Kanto Shop! ⚡</p></div><div style=\"background:#3B4CCA;color:#ffffff;text-align:center;padding:12px;font-size:12px;\">Kanto Shop · Productos Pokémon · Lima, Perú</div></div></div>' }}",
+        "options": {
+          "appendAttribution": false,
+          "senderName": "Kanto Shop"
+        }
+      },
+      "id": "5b4fa093-e907-4ff4-ac99-7049688209d6",
+      "name": "Correo_Cliente",
+      "type": "n8n-nodes-base.gmailTool",
+      "typeVersion": 2.1,
+      "position": [
+        4016,
+        1168
+      ],
+      "webhookId": "c2cb82a3-d6c5-40d3-87c6-5774f14ad02d",
+      "credentials": {
+        "gmailOAuth2": {
+          "id": "S1VI16Fq3IjQ3ZS3",
+          "name": "Gmail account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "cronExpression",
+              "expression": "59 23 * * *"
+            }
+          ]
+        }
+      },
+      "id": "a4985f88-3b4d-437f-a387-5da018730f89",
+      "name": "Cada día 11:59 pm",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        2336,
+        1560
+      ]
+    },
+    {
+      "parameters": {
+        "documentId": {
+          "__rl": true,
+          "value": "1B4vSr-mMotoRwYgkS_KtbfJafRzytaFeKYXUcCtPUvU",
+          "mode": "id"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "Ventas",
+          "mode": "name"
+        },
+        "options": {}
+      },
+      "id": "485579ac-f950-4bbb-aced-fa6d247c1f73",
+      "name": "Leer_Ventas",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.5,
+      "position": [
+        2600,
+        1560
+      ],
+      "alwaysOutputData": true,
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "ITn2FNFuZaQHgpVF",
+          "name": "Google Sheets account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "const TZ = 'America/Lima';\nconst ahora = $now.setZone(TZ);\nconst hoyTxt = ahora.toFormat('dd/MM/yyyy');\n\nconst esc = (v) => String(v ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');\nconst num = (v) => {\n  let s = String(v ?? '').replace(/[^0-9.,\\-]/g, '');\n  if (s.includes(',') && !s.includes('.')) s = s.replace(',', '.');\n  else s = s.replace(/,/g, '');\n  const n = parseFloat(s);\n  return isNaN(n) ? 0 : n;\n};\nconst money = (n) => 'S/ ' + n.toFixed(2);\n\nconst parseFecha = (v) => {\n  const s = String(v ?? '').trim();\n  let m = s.match(/^(\\d{1,2})\\/(\\d{1,2})\\/(\\d{4})(?:[ ,T]+(\\d{1,2}):(\\d{2}))?/);\n  if (m) return { d: +m[1], m: +m[2], y: +m[3], hora: m[4] ? m[4].padStart(2, '0') + ':' + m[5] : '' };\n  m = s.match(/^(\\d{4})-(\\d{2})-(\\d{2})(?:[ T]+(\\d{1,2}):(\\d{2}))?/);\n  if (m) return { d: +m[3], m: +m[2], y: +m[1], hora: m[4] ? m[4].padStart(2, '0') + ':' + m[5] : '' };\n  return null;\n};\n\nconst filas = $input.all().map(i => i.json).filter(r => r && (r.pedido_id || r.correo));\nconst pedidos = [];\nfor (const r of filas) {\n  const f = parseFecha(r.fecha);\n  if (f && f.d === ahora.day && f.m === ahora.month && f.y === ahora.year) {\n    pedidos.push({ ...r, _hora: f.hora });\n  }\n}\npedidos.sort((a, b) => String(a._hora).localeCompare(String(b._hora)));\n\nconst esCancelado = (r) => String(r.estado ?? '').trim().toLowerCase() === 'cancelado';\nconst activos = pedidos.filter(r => !esCancelado(r));\nconst cancelados = pedidos.length - activos.length;\n\nconst totalVentas = activos.reduce((s, r) => s + num(r.total_S), 0);\nconst totalEnvios = activos.reduce((s, r) => s + num(r.envio_S), 0);\nconst unidades = activos.reduce((s, r) => s + num(r.cantidad), 0);\n\nconst porEstado = {};\nfor (const r of pedidos) {\n  const e = String(r.estado || 'Sin estado').trim();\n  porEstado[e] = (porEstado[e] || 0) + 1;\n}\nconst porProducto = {};\nfor (const r of activos) {\n  const p = String(r.producto || 'Sin nombre').trim();\n  porProducto[p] = porProducto[p] || { cant: 0, total: 0 };\n  porProducto[p].cant += num(r.cantidad);\n  porProducto[p].total += num(r.total_S);\n}\nconst topProductos = Object.entries(porProducto).sort((a, b) => b[1].cant - a[1].cant);\n\nconst td = 'padding:8px 10px;border-bottom:1px solid #eee;font-size:13px;';\nconst th = 'padding:8px 10px;background:#3B4CCA;color:#fff;font-size:12px;text-align:left;';\nconst kpi = (titulo, valor) =>\n  '<td style=\"padding:12px;background:#FFF8D6;border-radius:8px;text-align:center;\">' +\n  '<div style=\"font-size:12px;color:#6b7280;\">' + titulo + '</div>' +\n  '<div style=\"font-size:20px;font-weight:bold;color:#3B4CCA;\">' + valor + '</div></td>';\n\nlet html = '<div style=\"font-family:Arial,Helvetica,sans-serif;background:#f3f4f6;padding:24px;\">' +\n  '<div style=\"max-width:760px;margin:0 auto;background:#fff;border-radius:12px;overflow:hidden;border:1px solid #e5e7eb;\">' +\n  '<div style=\"background:#FFCB05;padding:18px;text-align:center;\">' +\n  '<div style=\"font-size:24px;font-weight:bold;color:#3B4CCA;\">⚡ Kanto Shop · Resumen del día</div>' +\n  '<div style=\"font-size:13px;color:#3B4CCA;\">' + hoyTxt + ' (hora de Lima)</div></div>' +\n  '<div style=\"padding:20px;color:#111827;\">';\n\nif (pedidos.length === 0) {\n  html += '<p style=\"font-size:15px;\">Hoy no se registraron compras ni reservas en la hoja Ventas.</p>';\n} else {\n  html += '<table style=\"width:100%;border-collapse:separate;border-spacing:8px;\"><tr>' +\n    kpi('Pedidos', activos.length) + kpi('Unidades', unidades) + kpi('Total vendido', money(totalVentas)) + kpi('Envíos', money(totalEnvios)) +\n    '</tr></table>';\n  html += '<p style=\"font-size:13px;color:#6b7280;margin:4px 0 16px 0;\">Estados: ' +\n    Object.entries(porEstado).map(([e, n]) => esc(e) + ': ' + n).join(' · ') +\n    (cancelados ? ' · Los pedidos cancelados no suman al total.' : '') + '</p>';\n\n  html += '<h3 style=\"color:#3B4CCA;margin:16px 0 8px 0;\">Detalle de pedidos</h3>' +\n    '<table style=\"width:100%;border-collapse:collapse;\"><tr>' +\n    ['Hora', 'Pedido', 'Cliente', 'Producto', 'Cant.', 'Distrito', 'Total', 'Estado'].map(h => '<th style=\"' + th + '\">' + h + '</th>').join('') + '</tr>';\n  for (const r of pedidos) {\n    html += '<tr>' +\n      '<td style=\"' + td + '\">' + esc(r._hora) + '</td>' +\n      '<td style=\"' + td + '\">' + esc(r.pedido_id) + '</td>' +\n      '<td style=\"' + td + '\">' + esc(r.nombre) + '<br><span style=\"color:#6b7280;font-size:12px;\">' + esc(r.correo) + '<br>' + esc(r.telefono) + '</span></td>' +\n      '<td style=\"' + td + '\">' + esc(r.producto) + '</td>' +\n      '<td style=\"' + td + '\">' + esc(r.cantidad) + '</td>' +\n      '<td style=\"' + td + '\">' + esc(r.distrito) + '</td>' +\n      '<td style=\"' + td + '\">' + money(num(r.total_S)) + '</td>' +\n      '<td style=\"' + td + '\">' + esc(r.estado) + '</td></tr>';\n  }\n  html += '</table>';\n\n  html += '<h3 style=\"color:#3B4CCA;margin:20px 0 8px 0;\">Productos del día</h3>' +\n    '<table style=\"width:100%;border-collapse:collapse;\"><tr>' +\n    ['Producto', 'Unidades', 'Total'].map(h => '<th style=\"' + th + '\">' + h + '</th>').join('') + '</tr>' +\n    topProductos.map(([p, v]) => '<tr><td style=\"' + td + '\">' + esc(p) + '</td><td style=\"' + td + '\">' + v.cant + '</td><td style=\"' + td + '\">' + money(v.total) + '</td></tr>').join('') +\n    '</table>';\n}\nhtml += '</div><div style=\"background:#3B4CCA;color:#fff;text-align:center;padding:10px;font-size:12px;\">Resumen automático generado a las 11:59 pm · Kanto Shop</div></div></div>';\n\nconst asunto = pedidos.length === 0\n  ? '📊 Resumen del día ' + hoyTxt + ' - Kanto Shop: sin pedidos'\n  : '📊 Resumen del día ' + hoyTxt + ' - Kanto Shop: ' + activos.length + ' pedido(s) · ' + money(totalVentas);\n\nreturn [{ json: { asunto, html, pedidos: pedidos.length, total: totalVentas } }];"
+      },
+      "id": "ed3d5cd4-e552-4f9e-b3df-22d9826e68e6",
+      "name": "Armar_Resumen_Dia",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2860,
+        1560
+      ]
+    },
+    {
+      "parameters": {
+        "sendTo": "manuel.rojas.garay@gmail.com",
+        "subject": "={{ $json.asunto }}",
+        "emailType": "html",
+        "message": "={{ $json.html }}",
+        "options": {
+          "appendAttribution": false,
+          "senderName": "Kanto Shop - Resumen diario"
+        }
+      },
+      "id": "4ae218a5-9cae-4bbe-86d8-9532284a71f8",
+      "name": "Enviar_Resumen_Diario",
+      "type": "n8n-nodes-base.gmail",
+      "typeVersion": 2.1,
+      "position": [
+        3120,
+        1560
+      ],
+      "webhookId": "676e4923-e07a-4b85-87f5-ed93efe6e647",
+      "credentials": {
+        "gmailOAuth2": {
+          "id": "S1VI16Fq3IjQ3ZS3",
+          "name": "Gmail account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "content": "## Configurar antes de activar\n1. **Notificar_Telegram**: crea tu credencial (token de @BotFather) y cambia `TU_CHAT_ID_DE_TELEGRAM` por tu chat ID.\n2. Escríbele primero a tu bot (/start) para que pueda enviarte mensajes.\n3. Ajustes del workflow > Zona horaria = **America/Lima** (para que el resumen salga a las 11:59 pm de Lima).",
+        "height": 220,
+        "width": 460,
+        "color": 4
+      },
+      "id": "8e1effe8-ef52-401f-a83d-162f77464702",
+      "name": "Nota configuración",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        3840,
+        1380
+      ]
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "Chat Trigger": {
+      "main": [
+        [
+          {
+            "node": "Agente Pika",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "OpenAI Chat Model": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "Agente Pika",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Memoria de conversación": {
+      "ai_memory": [
+        [
+          {
+            "node": "Agente Pika",
+            "type": "ai_memory",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Consultar_Catalogo": {
+      "ai_tool": [
+        [
+          {
+            "node": "Agente Pika",
+            "type": "ai_tool",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Consultar_Config": {
+      "ai_tool": [
+        [
+          {
+            "node": "Agente Pika",
+            "type": "ai_tool",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Consultar_Envios": {
+      "ai_tool": [
+        [
+          {
+            "node": "Agente Pika",
+            "type": "ai_tool",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Buscar_Pedido_Por_Id": {
+      "ai_tool": [
+        [
+          {
+            "node": "Agente Pika",
+            "type": "ai_tool",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Buscar_Pedidos_Por_Correo": {
+      "ai_tool": [
+        [
+          {
+            "node": "Agente Pika",
+            "type": "ai_tool",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Registrar_Venta": {
+      "ai_tool": [
+        [
+          {
+            "node": "Agente Pika",
+            "type": "ai_tool",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Actualizar_Stock": {
+      "ai_tool": [
+        [
+          {
+            "node": "Agente Pika",
+            "type": "ai_tool",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Registrar_Lead": {
+      "ai_tool": [
+        [
+          {
+            "node": "Agente Pika",
+            "type": "ai_tool",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Notificar_Dueno": {
+      "ai_tool": [
+        [
+          {
+            "node": "Agente Pika",
+            "type": "ai_tool",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Notificar_Telegram": {
+      "ai_tool": [
+        [
+          {
+            "node": "Agente Pika",
+            "type": "ai_tool",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Correo_Cliente": {
+      "ai_tool": [
+        [
+          {
+            "node": "Agente Pika",
+            "type": "ai_tool",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Cada día 11:59 pm": {
+      "main": [
+        [
+          {
+            "node": "Leer_Ventas",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Leer_Ventas": {
+      "main": [
+        [
+          {
+            "node": "Armar_Resumen_Dia",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Armar_Resumen_Dia": {
+      "main": [
+        [
+          {
+            "node": "Enviar_Resumen_Diario",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate",
+    "timezone": "America/Lima"
+  },
+  "versionId": "fbeb05ef-de90-4e33-9e40-96e92f3ca928",
+  "meta": {
+    "templateCredsSetupCompleted": true,
+    "instanceId": "d4dd5eac9b376bb75848e695ab68c2ce84d4848dfde8ef5796e715a23a5d6ecc"
+  },
+  "nodeGroups": [],
+  "id": "N9dL4SeKky2NNk6T",
+  "tags": []
+}
