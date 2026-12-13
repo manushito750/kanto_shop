@@ -237,3 +237,14 @@ function chatTxt(){const m=$('#cm').value.trim();return `Consulta desde la web K
 function sendWA(){out("wa",chatTxt())}function sendMail(){out("mail",chatTxt(),"Consulta web Kanto Shop")}
 render();
 </script></body></html>
+<label class="kanto-consent">
+  <input type="checkbox" id="kantoConsent">
+  <span>Acepto que Kanto Shop use mis datos (nombre, correo y teléfono) para enviarme
+  promociones y novedades. Puedo retirar mi permiso cuando quiera.
+  <a href="politica-privacidad.html" target="_blank" rel="noopener">Política de privacidad</a></span>
+</label>
+.kanto-consent{display:flex;gap:8px;font-size:12px;color:#cbd5e1;padding:6px 4px;align-items:flex-start}
+.kanto-consent a{color:#FFCB05}
+const acepta = document.getElementById('kantoConsent').checked;
+const chatInputParaN8n = texto + '\n[PROMOCIONES: ' + (acepta ? 'SI' : 'NO') + ']';
+// en tu fetch al webhook: chatInput: chatInputParaN8n
